@@ -1,0 +1,2 @@
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1234", ATTRS{idProduct}=="5678", SYMLINK+="kiosk/card0", MODE="0660", GROUP="dialout"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1111", ATTRS{idProduct}=="2222", SYMLINK+="kiosk/scanner0", MODE="0660", GROUP="plugdev"

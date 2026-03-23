@@ -1,0 +1,15 @@
+[Unit]
+Description=Kiosk Peripheral Manager
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/kiosk-peripheral-manager -c /etc/kiosk/kiosk.conf
+Restart=always
+RestartSec=2
+WorkingDirectory=/var/lib/kiosk
+User=kiosk
+Group=kiosk
+
+[Install]
+WantedBy=multi-user.target
