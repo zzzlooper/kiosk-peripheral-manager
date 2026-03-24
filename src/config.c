@@ -117,7 +117,6 @@ int config_load(const char *path, app_config_t *config)
     FILE *file;
     char line[512];
     char section[64] = "";
-    unsigned int line_number = 0;
 
     if (path == NULL || config == NULL) {
         errno = EINVAL;
@@ -136,7 +135,6 @@ int config_load(const char *path, app_config_t *config)
         char *key;
         char *value;
 
-        line_number++;
         util_trim(line);
 
         if (line[0] == '\0' || line[0] == '#' || line[0] == ';') {

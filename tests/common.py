@@ -96,16 +96,23 @@ class IntegrationTestCase(unittest.TestCase):
     def start_daemon(self) -> None:
         stdout_path = self.runtime_root / "logs" / "daemon.stdout.log"
         self.daemon_stdout = stdout_path.open("ab")
-        self.daemon = subprocess.Popen(
+        daemon = subprocess.Popen(
             [str(BIN_PATH), "-c", str(self.config_path)],
             cwd=REPO_ROOT,
             stdout=self.daemon_stdout,
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
+        self.daemon = daemon
         time.sleep(0.2)
-        if self.daemon.poll() is not None:
+        if daemon.poll() is not None:
             raise RuntimeError(stdout_path.read_text(encoding="utf-8"))
+
+    def require_daemon(self) -> subprocess.Popen:
+        daemon = self.daemon
+        if daemon is None:
+            raise AssertionError("daemon process is not running")
+        return daemon
 
     def stop_daemon(self) -> None:
         if self.daemon is None:

@@ -10,7 +10,6 @@
 #include <unistd.h>
 
 #include "logger.h"
-#include "util.h"
 
 static void refresh_one(app_t *app, peripheral_t *peripheral)
 {

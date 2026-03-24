@@ -63,7 +63,13 @@ class ScannerMock:
             self.running = False
 
     def pump_control(self) -> None:
-        chunk = os.read(self.control_fd, 4096).decode("utf-8", errors="replace")
+        control_fd = self.control_fd
+        if control_fd is None:
+            raise RuntimeError(
+                "scanner mock control loop started before setup completed"
+            )
+
+        chunk = os.read(control_fd, 4096).decode("utf-8", errors="replace")
         if not chunk:
             return
         self.control_buffer += chunk
@@ -76,10 +82,14 @@ class ScannerMock:
     def loop(self) -> None:
         next_emit = time.monotonic() + self.interval if self.interval > 0 else None
         while self.running:
+            control_fd = self.control_fd
+            if control_fd is None:
+                raise RuntimeError("scanner mock loop started before setup completed")
+
             timeout = 0.2
             if next_emit is not None:
                 timeout = max(0.0, min(timeout, next_emit - time.monotonic()))
-            ready, _, _ = select.select([self.control_fd], [], [], timeout)
+            ready, _, _ = select.select([control_fd], [], [], timeout)
             if ready:
                 self.pump_control()
             if next_emit is not None and time.monotonic() >= next_emit:

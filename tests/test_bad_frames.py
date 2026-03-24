@@ -15,4 +15,4 @@ class BadFramesTest(IntegrationTestCase):
             device="scanner0",
             reason="invalid_scan_frame",
         )
-        self.assertIsNone(self.daemon.poll())
+        self.assertIsNone(self.require_daemon().poll())

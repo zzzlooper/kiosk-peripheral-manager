@@ -5,7 +5,9 @@
 #include <signal.h>
 
 #include "config.h"
+#include "event.h"
 #include "logger.h"
+#include "peripheral.h"
 #include "queue.h"
 
 typedef struct app {

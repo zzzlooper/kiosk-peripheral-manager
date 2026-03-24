@@ -4,22 +4,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "card_reader.h"
 #include "hotplug.h"
 #include "printer.h"
 #include "scanner.h"
 #include "util.h"
-
-static app_t *g_active_app = NULL;
-
-static void signal_handler(int signo)
-{
-    (void)signo;
-    if (g_active_app != NULL) {
-        g_active_app->shutdown_requested = 1;
-    }
-}
 
 static void log_simple(app_t *app, log_level_t level, const char *component, const char *event)
 {
@@ -384,18 +375,22 @@ int app_submit_print_job(app_t *app, const char *message)
 int app_run(app_t *app)
 {
     size_t index;
-    struct sigaction action;
+    sigset_t wait_set;
+    sigset_t previous_set;
+    int mask_installed = 0;
 
-    memset(&action, 0, sizeof(action));
-    sigemptyset(&action.sa_mask);
-    action.sa_handler = signal_handler;
-    sigaction(SIGINT, &action, NULL);
-    sigaction(SIGTERM, &action, NULL);
-
-    g_active_app = app;
+    sigemptyset(&wait_set);
+    sigaddset(&wait_set, SIGINT);
+    sigaddset(&wait_set, SIGTERM);
+    if (pthread_sigmask(SIG_BLOCK, &wait_set, &previous_set) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    mask_installed = 1;
 
     if (pthread_create(&app->dispatcher_thread, NULL, dispatcher_thread_main, app) != 0) {
         errno = EINVAL;
+        pthread_sigmask(SIG_SETMASK, &previous_set, NULL);
         return -1;
     }
     app->dispatcher_started = 1;
@@ -407,11 +402,25 @@ int app_run(app_t *app)
     }
 
     if (hotplug_start(app) != 0) {
+        pthread_sigmask(SIG_SETMASK, &previous_set, NULL);
         return -1;
     }
 
     while (!app->shutdown_requested) {
-        util_msleep(200);
+        struct timespec timeout;
+        int signal_number;
+
+        timeout.tv_sec = 0;
+        timeout.tv_nsec = 200L * 1000000L;
+        signal_number = sigtimedwait(&wait_set, NULL, &timeout);
+        if (signal_number == SIGINT || signal_number == SIGTERM) {
+            app->shutdown_requested = 1;
+            break;
+        }
+        if (signal_number < 0 && errno != EAGAIN && errno != EINTR) {
+            app->shutdown_requested = 1;
+            break;
+        }
     }
 
     log_simple(app, LOG_LEVEL_INFO, "app", "shutdown_requested");
@@ -428,7 +437,9 @@ int app_run(app_t *app)
     }
 
     logger_log_fields(&app->logger, LOG_LEVEL_INFO, "app", "shutdown_complete", 0, NULL);
-    g_active_app = NULL;
+    if (mask_installed) {
+        pthread_sigmask(SIG_SETMASK, &previous_set, NULL);
+    }
     return 0;
 }
 

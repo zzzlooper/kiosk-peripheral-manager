@@ -111,17 +111,22 @@ class CardReaderMock:
 
     def loop(self) -> None:
         while self.running:
+            control_fd = self.control_fd
+            request_fd = self.request_fd
+            if control_fd is None or request_fd is None:
+                raise RuntimeError(
+                    "card reader mock loop started before setup completed"
+                )
+
             timeout = 0.2
             if self.pending:
                 timeout = max(0.0, min(timeout, self.pending[0][0] - time.monotonic()))
-            ready, _, _ = select.select(
-                [self.control_fd, self.request_fd], [], [], timeout
-            )
+            ready, _, _ = select.select([control_fd, request_fd], [], [], timeout)
             for fd in ready:
-                if fd == self.control_fd:
-                    self.pump_fd(self.control_fd, "control_buffer", self.handle_command)
-                elif fd == self.request_fd:
-                    self.pump_fd(self.request_fd, "request_buffer", self.handle_request)
+                if fd == control_fd:
+                    self.pump_fd(control_fd, "control_buffer", self.handle_command)
+                elif fd == request_fd:
+                    self.pump_fd(request_fd, "request_buffer", self.handle_request)
             self.flush_pending()
 
 
